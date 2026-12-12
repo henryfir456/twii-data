@@ -1,0 +1,11 @@
+list.html 302 138
+margn_ms.json 200 1853
+margn_all.json 200 130535
+margn_old.json 200 1852
+bwibbu.json 200 66364
+bwibbu_old.json 200 28369
+miindex.json 200 252057
+miindex_old.json 200 112211
+t187ap03.json 200 1331153
+taifex.csv 200 10928
+taifex2008.csv 200 611
