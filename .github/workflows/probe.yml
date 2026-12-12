@@ -14,17 +14,14 @@ jobs:
         run: |
           mkdir -p probe; cd probe
           UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36"
-          curl -sL -m 40 -A "$UA" -o list.html -w "list %{http_code} %{url_effective}\n" "https://www.twse.com.tw/zh/statistics/statisticsList?type=04&subType=220" >> log.txt
-          grep -oE '(href|src)="[^"]*"' list.html | sort -u | head -80 > links.txt || true
-          curl -sL -m 40 -A "$UA" -o list2.json -w "list2 %{http_code}\n" "https://www.twse.com.tw/rwd/zh/statistics/statisticsList?type=04&subType=220&response=json" >> log.txt
-          head -c 3000 list2.json > list2.head; rm list2.json
-          t(){ sleep 3; curl -s -m 60 -A "$UA" -X POST -d "queryStartDate=$1&queryEndDate=$2&commodityId=TXF" -o "tf_$3.csv" -w "tf_$3 %{http_code} %{size_download}\n" https://www.taifex.com.tw/cht/3/futContractsDateDown >> log.txt; iconv -f big5 -t utf-8 "tf_$3.csv" | head -4 > "tf_$3.txt" || head -c 600 "tf_$3.csv" > "tf_$3.txt"; rm "tf_$3.csv"; }
-          t 2008/01/01 2008/01/31 a2008m
-          t 2015/01/01 2015/12/31 b2015y
-          t 2024/01/01 2024/12/31 c2024y
-          t 2023/12/01 2026/12/11 d3y
-          t 2020/01/01 2020/03/31 e2020q
-          grep -o '查詢[^<]*' tf_*.txt | head > tf_msgs.txt || true
+          UA="$UA"
+          t(){ sleep 3; curl -s -m 60 -A "$UA" -X POST -d "queryStartDate=$1&queryEndDate=$2&commodityId=TXF" -o "tf_$3.csv" -w "tf_$3 %{http_code} %{size_download}\n" https://www.taifex.com.tw/cht/3/futContractsDateDown >> log.txt; iconv -f big5 -t utf-8 "tf_$3.csv" | head -3 > "tf_$3.txt" || true; rm "tf_$3.csv"; }
+          t 2023/01/01 2023/01/31 a2023
+          t 2023/12/01 2023/12/31 b2023d
+          t 2022/06/01 2022/06/30 c2022
+          h(){ sleep 3; curl -s -m 60 -A "$UA" -X POST -d "queryType=1&goDay=&doQuery=1&dateaddcnt=&queryDate=$1&commodityId=TXF" -o "h_$2.html" -w "h_$2 %{http_code} %{size_download}\n" https://www.taifex.com.tw/cht/3/futContractsDate >> log.txt; }
+          h 2010/01/04 2010
+          h 2018/03/05 2018
           cat log.txt
           cd ..; git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
           git add probe && git commit -m "probe2" && git push
