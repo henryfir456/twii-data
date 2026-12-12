@@ -144,8 +144,8 @@ async function fiiRange(from, to) {
   for (let s = new Date(from + 'T00:00:00Z'); iso(s) <= to; s = new Date(Date.UTC(s.getUTCFullYear(), s.getUTCMonth() + 1, 1))) {
     const monthEnd = iso(new Date(Date.UTC(s.getUTCFullYear(), s.getUTCMonth() + 1, 0)));
     let e = monthEnd < to ? monthEnd : to;
-    for (let tries = 0; tries < 6 && e >= iso(s); tries++) {
-      const rows = await fii(iso(s), e); await sleep(1500);
+    for (let tries = 0; tries < (e === to ? 6 : 1) && e >= iso(s); tries++) { // 只有最後一段（可能還沒資料）往前退
+      const rows = await fii(iso(s), e); await sleep(3000);
       if (rows.length) { out.push(...rows); break; }
       e = iso(new Date(Date.parse(e) - 864e5));
     }
@@ -203,7 +203,7 @@ async function backfill(f, minutes = 300, twiiFile) {
   }
   save();
   // 2) 外資台指期：近 3 年，每段一年
-  for (let y = now.getUTCFullYear() - 3; y <= now.getUTCFullYear(); y++) {
+  for (let y = Math.max(2024, now.getUTCFullYear() - 2); y <= now.getUTCFullYear(); y++) { // 期交所只開放 2024 年起
     try { const rows = await fiiRange(`${y}-01-01`, y === now.getUTCFullYear() ? iso(now) : `${y}-12-31`); for (const r of rows) upsert(j.fii, r); log('外資期貨', y, rows.length); } catch (e) { log('外資期貨', y, e.message); }
   }
   save();
