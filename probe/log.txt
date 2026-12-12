@@ -1,0 +1,7 @@
+list 200 https://www.twse.com.tw/page-not-found.html
+list2 200
+tf_a2008m 200 611
+tf_b2015y 200 611
+tf_c2024y 200 84135
+tf_d3y 200 611
+tf_e2020q 200 611
