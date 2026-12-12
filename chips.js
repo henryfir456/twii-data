@@ -179,7 +179,7 @@ async function updateRecent(j, k = 5) {
     const m = j.mg.find(r => r.d === d);
     if ((!m || m.r == null) && (d < today || hm >= 21 * 60 + 30)) { try { const v = await margin(d, true); if (v) upsert(j.mg, v); } catch (e) { log('融資', d, e.message); } }
   }
-  try { for (const r of await fiiRange(iso(new Date(tpeNow().getTime() - Math.max(40, k * 1.5) * 864e5)), today)) upsert(j.fii, r); } catch (e) { log('外資期貨', e.message); }
+  try { const f0 = iso(new Date(tpeNow().getTime() - Math.max(40, k * 1.5) * 864e5)), lastF = j.fii.at(-1)?.d; for (const r of await fiiRange(lastF && lastF < f0 ? lastF : f0, today)) upsert(j.fii, r); } catch (e) { log('外資期貨', e.message); }
   return finish(j);
 }
 
