@@ -1,0 +1,36 @@
+name: probe
+on:
+  push:
+    paths: [.github/workflows/probe.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe
+        run: |
+          mkdir -p probe; cd probe
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36"
+          g(){ curl -s -m 40 -A "$UA" -o "$1" -w "$1 %{http_code} %{size_download}\n" "$2" >> log.txt; sleep 3; }
+          g list.html "https://www.twse.com.tw/zh/statistics/statisticsList?type=04&subType=220"
+          g margn_ms.json "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?date=20261211&selectType=MS&response=json"
+          g margn_all.json "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?date=20261211&selectType=ALL&response=json"
+          g margn_old.json "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?date=20080102&selectType=MS&response=json"
+          g bwibbu.json "https://www.twse.com.tw/rwd/zh/afterTrading/BWIBBU_d?date=20261211&selectType=ALL&response=json"
+          g bwibbu_old.json "https://www.twse.com.tw/rwd/zh/afterTrading/BWIBBU_d?date=20080131&selectType=ALL&response=json"
+          g miindex.json "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=20261211&type=ALLBUT0999&response=json"
+          g miindex_old.json "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=20080131&type=ALLBUT0999&response=json"
+          g t187ap03.json "https://openapi.twse.com.tw/v1/opendata/t187ap03_L"
+          curl -s -m 60 -A "$UA" -X POST -d "queryStartDate=2026/11/01&queryEndDate=2026/12/11&commodityId=TXF" -o taifex.csv -w "taifex.csv %{http_code} %{size_download}\n" https://www.taifex.com.tw/cht/3/futContractsDateDown >> log.txt
+          sleep 3
+          curl -s -m 60 -A "$UA" -X POST -d "queryStartDate=2008/01/01&queryEndDate=2008/12/31&commodityId=TXF" -o taifex2008.csv -w "taifex2008.csv %{http_code} %{size_download}\n" https://www.taifex.com.tw/cht/3/futContractsDateDown >> log.txt
+          for f in taifex.csv taifex2008.csv; do iconv -f big5 -t utf-8 $f > u_$f || true; done
+          grep -o 'href="[^"]*\(zip\|xls\|pdf\|csv\)[^"]*"' list.html | head -40 > links.txt || true
+          cat log.txt
+          for f in *.json; do head -c 1500 $f > $f.head; done
+          rm -f t187ap03.json margn_all.json bwibbu.json bwibbu_old.json miindex.json miindex_old.json
+          cd ..; git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          git add probe && git commit -m "probe" && git push
