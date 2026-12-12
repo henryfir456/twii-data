@@ -12,6 +12,9 @@ on:
       minutes:
         description: 回補最多跑幾分鐘
         default: '300'
+      days:
+        description: update 補最近幾個交易日
+        default: '7'
 permissions:
   contents: write
 concurrency: chips
@@ -25,7 +28,8 @@ jobs:
         with:
           node-version: 22
       - name: Fetch
-        run: node chips.js ${{ github.event.inputs.mode || 'update' }} chips.json ${{ github.event.inputs.minutes || '300' }}
+        run: |
+          if [ "${{ github.event.inputs.mode }}" = backfill ]; then node chips.js backfill chips.json ${{ github.event.inputs.minutes || '300' }}; else node chips.js update chips.json ${{ github.event.inputs.days || '7' }}; fi
       - name: Commit
         if: always()
         run: |

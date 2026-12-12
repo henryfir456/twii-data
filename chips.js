@@ -138,6 +138,21 @@ async function fii(from, to) {
   return out;
 }
 
+// 期交所查詢的結束日若還沒有資料（假日、盤後前）會整段失敗 → 一個月一段，結束日往前退幾天重試
+async function fiiRange(from, to) {
+  const out = [];
+  for (let s = new Date(from + 'T00:00:00Z'); iso(s) <= to; s = new Date(Date.UTC(s.getUTCFullYear(), s.getUTCMonth() + 1, 1))) {
+    const monthEnd = iso(new Date(Date.UTC(s.getUTCFullYear(), s.getUTCMonth() + 1, 0)));
+    let e = monthEnd < to ? monthEnd : to;
+    for (let tries = 0; tries < 6 && e >= iso(s); tries++) {
+      const rows = await fii(iso(s), e); await sleep(1500);
+      if (rows.length) { out.push(...rows); break; }
+      e = iso(new Date(Date.parse(e) - 864e5));
+    }
+  }
+  return out;
+}
+
 // ---------- 存檔與合併 ----------
 const KEYS = ['val', 'mg', 'fii'];
 const empty = () => ({ updated: 0, val: [], mg: [], fii: [] });
@@ -153,7 +168,7 @@ const writeFile = (f, j) => { fs.mkdirSync(path.dirname(path.resolve(f)), { recu
 // 最近的平日（台北時間）；收盤資料 15:00 後、融資 21:30 後才有
 function recentWeekdays(k) {
   const out = []; const t = tpeNow();
-  for (let i = 0; out.length < k && i < 20; i++) { const x = new Date(t.getTime() - i * 864e5); if (x.getUTCDay() % 6) out.push(iso(x)); }
+  for (let i = 0; out.length < k && i < k * 2 + 10; i++) { const x = new Date(t.getTime() - i * 864e5); if (x.getUTCDay() % 6) out.push(iso(x)); }
   return out.reverse();
 }
 async function updateRecent(j, k = 5) {
@@ -164,7 +179,7 @@ async function updateRecent(j, k = 5) {
     const m = j.mg.find(r => r.d === d);
     if ((!m || m.r == null) && (d < today || hm >= 21 * 60 + 30)) { try { const v = await margin(d, true); if (v) upsert(j.mg, v); } catch (e) { log('融資', d, e.message); } }
   }
-  try { const to = today, from = iso(new Date(tpeNow().getTime() - 40 * 864e5)); for (const r of await fii(from, to)) upsert(j.fii, r); } catch (e) { log('外資期貨', e.message); }
+  try { for (const r of await fiiRange(iso(new Date(tpeNow().getTime() - Math.max(40, k * 1.5) * 864e5)), today)) upsert(j.fii, r); } catch (e) { log('外資期貨', e.message); }
   return finish(j);
 }
 
@@ -189,8 +204,7 @@ async function backfill(f, minutes = 300, twiiFile) {
   save();
   // 2) 外資台指期：近 3 年，每段一年
   for (let y = now.getUTCFullYear() - 3; y <= now.getUTCFullYear(); y++) {
-    try { const rows = await fii(`${y}-01-01`, y === now.getUTCFullYear() ? iso(now) : `${y}-12-31`); for (const r of rows) upsert(j.fii, r); log('外資期貨', y, rows.length); } catch (e) { log('外資期貨', y, e.message); }
-    await sleep(3000);
+    try { const rows = await fiiRange(`${y}-01-01`, y === now.getUTCFullYear() ? iso(now) : `${y}-12-31`); for (const r of rows) upsert(j.fii, r); log('外資期貨', y, rows.length); } catch (e) { log('外資期貨', y, e.message); }
   }
   save();
   // 3) 融資：每週最後一個交易日＋最近 120 個交易日每天
@@ -235,7 +249,7 @@ if (require.main === module) {
   const [cmd, f = 'chips.json', a3] = process.argv.slice(2);
   (async () => {
     if (cmd === 'backfill') await backfill(f, Number(a3) || 300, process.env.TWII_FILE || 'twii.json');
-    else if (cmd === 'update') { const j = await updateRecent(readFile(f), 7); writeFile(f, j); }
+    else if (cmd === 'update') { const j = await updateRecent(readFile(f), Math.max(7, Number(a3) || 7)); writeFile(f, j); }
     else { console.log('用法：node chips.js backfill|update <檔案> [分鐘]'); return; }
     const j = readFile(f); log('完成', KEYS.map(k => `${k} ${j[k].length} 筆 ${j[k][0]?.d || ''}～${j[k].at(-1)?.d || ''}`).join('｜'));
   })().catch(e => { console.error(e); process.exit(1); });
