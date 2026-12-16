@@ -213,7 +213,11 @@ function backtest(S, k, closes, skipSettle) {
   const pr = pts.map(p => [p[k], fwd(p.d, 5)]).filter(x => x[1] != null);
   const mx = pr.reduce((a, b) => a + b[0], 0) / pr.length, my = pr.reduce((a, b) => a + b[1], 0) / pr.length;
   let sxy = 0, sxx = 0, syy = 0; for (const [x, y] of pr) { sxy += (x - mx) * (y - my); sxx += (x - mx) ** 2; syy += (y - my) ** 2; }
-  return { n: pts.length, from: pts[0].d, to: pts.at(-1).d, cut, ext, base: mk(() => true), groups,
+  // 前後兩半各算一次（同一組切點），看結果穩不穩
+  const midD = pts[Math.floor(pts.length / 2)].d;
+  const halves = [[p => p.d < midD, pts[0].d, midD], [p => p.d >= midD, midD, pts.at(-1).d]].map(([inH, a, b]) => ({ from: a, to: b,
+    lo: mk(p => inH(p) && grp(p[k]) === 0), hi: mk(p => inH(p) && grp(p[k]) === 4), base: mk(inH) }));
+  return { n: pts.length, from: pts[0].d, to: pts.at(-1).d, cut, ext, base: mk(() => true), groups, halves,
     low10: { v: ext[0], r: mk(p => p[k] <= ext[0]) }, high10: { v: ext[1], r: mk(p => p[k] >= ext[1]) },
     corr5: sxx && syy ? sxy / Math.sqrt(sxx * syy) : null };
 }
@@ -229,7 +233,7 @@ async function sync(force) { // 下載 GitHub 上的歷史 → 合併本機 → 
   if (!force && Date.now() - lastSync < 2 * 3600e3) return;
   busy = (async () => {
     let j = get(); err = null;
-    try { const r = await fetch(REMOTE + '?t=' + Date.now(), { headers: { 'User-Agent': UA } }); if (r.ok) j = merge(await r.json(), j); } catch (e) { log('下載歷史失敗', e.message); }
+    try { const r = await fetch(REMOTE + '?t=' + Date.now(), { headers: { 'User-Agent': UA } }); if (r.ok) { j = merge(await r.json(), j); mem = j; } } catch (e) { log('下載歷史失敗', e.message); }
     try {
       if (j.rows.length < 200) { // 下載不到歷史：自己回補
         progress = { done: 0, total: 0 };
