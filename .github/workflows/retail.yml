@@ -1,0 +1,33 @@
+name: retail
+# 小台股：小台／微台散戶多空比（期交所全市場未平倉 − 三大法人）→ retail.json
+on:
+  schedule:
+    - cron: '0 9 * * 1-5'    # 台北 17:00
+    - cron: '0 14 * * 1-5'   # 台北 22:00
+  push:
+    paths: [.github/workflows/retail.yml, retail.js]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: backfill 或 update
+        default: backfill
+permissions:
+  contents: write
+concurrency: retail
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch
+        run: |
+          if [ "${{ github.event_name }}" = schedule ] || [ "${{ github.event.inputs.mode }}" = update ]; then node retail.js update retail.json; else node retail.js backfill retail.json; fi
+      - name: Commit
+        if: always()
+        run: |
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          git add retail.json && git commit -m "data: retail $(date -u +%F)" && git pull --rebase -q && git push || echo "nothing to commit"
