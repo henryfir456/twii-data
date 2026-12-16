@@ -23,7 +23,7 @@ const REMOTE = 'https://raw.githubusercontent.com/henryfir456/twii-data/main/ret
 const TEST = !!process.env.TWQ_TEST;
 const GAP = TEST ? 0 : 3000;
 const FROM = '2024-01-01';
-const CIDS = { m: 'MTX', t: 'TMF' };
+const CIDS = { m: ['MTX', 'MXF'], t: ['TMF', 'TMF'] }; // [每日行情代號, 三大法人代號]（三大法人的小台叫 MXF）
 const TMF_W = 0.2; // 微台換算成小台口數
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const num = v => { const x = parseFloat(String(v ?? '').replace(/[,\s]/g, '')); return Number.isFinite(x) ? x : null; };
@@ -112,11 +112,12 @@ async function fetchRange(from, to, onMonth = () => {}) {
   const segs = months(from, to);
   for (let i = 0; i < segs.length; i++) {
     const [a, b] = segs[i];
-    for (const [k, cid] of Object.entries(CIDS)) {
+    for (const [k, [cid, icid]] of Object.entries(CIDS)) {
       if (k === 't' && b < '2024-07-29') continue;
       let oi = new Map(), inst = new Map();
       try { oi = await marketOI(cid, a, b); } catch (e) { log(cid, '未平倉', a, e.message); }
-      try { inst = await instOI(cid, a, b); } catch (e) { log(cid, '三大法人', a, e.message); }
+      try { inst = await instOI(icid, a, b); } catch (e) { log(icid, '三大法人', a, e.message); }
+      if (!oi.size || !inst.size) log(cid, a, '～', b, `未平倉 ${oi.size} 天、三大法人 ${inst.size} 天`);
       for (const [d, v] of oi) { const x = inst.get(d); if (x && v > 0) get(d)[k] = { oi: v, l: x.l, s: x.s }; }
     }
     onMonth(i + 1, segs.length, a);
@@ -255,7 +256,8 @@ function pctRank(S, k, v) { const vals = S.map(s => s[k]).filter(x => x != null)
 let viewCache = { key: '', v: null };
 function view() {
   const j = get();
-  const key = `${j.updated}|${j.rows.length}|${Math.floor(Date.now() / 600e3)}`;
+  let hm = 0; try { hm = fs.statSync(HIST).mtimeMs; } catch (e) { /* 還沒有 */ }
+  const key = `${j.updated}|${j.rows.length}|${hm}|${Math.floor(Date.now() / 600e3)}`;
   if (viewCache.key === key) return { ...viewCache.v, busy: !!busy, progress, err };
   const S = series(j.rows);
   const closes = closesFrom(j);
