@@ -1,0 +1,24 @@
+name: breadth
+# 小台股：一次性下載歷史漲跌家數（只在這個分支、改到 breadth/ 程式時跑；沒有定時排程）
+on:
+  push:
+    branches: [claude/project-thread-w1p3f8]
+    paths: [.github/workflows/breadth.yml, breadth/fetch.py, breadth/run.txt]
+permissions:
+  contents: write
+concurrency: breadth
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch
+        run: |
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            python3 breadth/fetch.py 4 1900 | tee log.txt
+            git add breadth/*.json
+            git commit -qm "data: breadth $(date -u +%FT%H:%M)" && git pull --rebase -q && git push -q
+            if grep -qE "STOP (DONE|blocked)" log.txt; then break; fi
+          done
